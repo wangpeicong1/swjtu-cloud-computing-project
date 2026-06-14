@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>云计算课程设计</title>
+    <style>
+        body { font-family: Arial; text-align: center; padding: 50px; background: #667eea; color: white; }
+        .card { background: white; border-radius: 10px; padding: 30px; color: #333; max-width: 500px; margin: 0 auto; }
+        button { background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+        .info { background: #f0f0f0; padding: 10px; border-radius: 5px; margin: 15px 0; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🎓 云计算课程设计</h1>
+        <div class="info">
+            <strong>学号：</strong>2023112407<br>  <!-- 改成你的学号 -->
+            <strong>姓名：</strong>王培聪<br>       <!-- 改成你的姓名 -->
+            <strong>学号：</strong>2023112423<br>  <!-- 改成你的学号 -->
+            <strong>姓名：</strong>曾祥景<br>       <!-- 改成你的姓名 -->
+            <strong>班级：</strong>软件工程1班
+        </div>
+        <button onclick="callAPI()">调用后端API</button>
+        <div id="result" style="margin-top:20px; display:none;"></div>
+    </div>
+    <script>
+        async function callAPI() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = '调用中...';
+            try {
+                const response = await fetch('/api/ping');
+                const data = await response.json();
+                resultDiv.innerHTML = `<strong>响应：</strong> ${JSON.stringify(data)}`;
+                resultDiv.style.background = '#e8f5e9';
+            } catch (error) {
+                resultDiv.innerHTML = `<strong>错误：</strong> ${error.message}`;
+                resultDiv.style.background = '#ffcdd2';
+            }
+        }
+    </script>
+</body>
+</html>

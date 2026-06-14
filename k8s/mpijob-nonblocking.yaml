@@ -1,0 +1,52 @@
+apiVersion: kubeflow.org/v2beta1
+kind: MPIJob
+metadata:
+  name: mpi-nonblocking
+  namespace: default
+spec:
+  slotsPerWorker: 2
+  runPolicy:
+    cleanPodPolicy: Running
+  mpiReplicaSpecs:
+    Launcher:
+      replicas: 1
+      template:
+        spec:
+          imagePullSecrets:
+          - name: swr-secret
+          containers:
+          - name: launcher
+            image: swr.cn-east-3.myhuaweicloud.com/swjtu-cce-course/mpi4py:latest
+            command:
+            - mpirun
+            - -n
+            - "4"
+            - python
+            - /opt/mpi/integral_mpi_nonblocking.py
+            volumeMounts:
+            - name: scripts
+              mountPath: /opt/mpi
+          volumes:
+          - name: scripts
+            configMap:
+              name: mpi-scripts-nonblocking
+    Worker:
+      replicas: 2
+      template:
+        spec:
+          imagePullSecrets:
+          - name: swr-secret
+          containers:
+          - name: worker
+            image: swr.cn-east-3.myhuaweicloud.com/swjtu-cce-course/mpi4py:latest
+            volumeMounts:
+            - name: scripts
+              mountPath: /opt/mpi
+            resources:
+              requests:
+                cpu: "200m"
+                memory: "512Mi"
+          volumes:
+          - name: scripts
+            configMap:
+              name: mpi-scripts-nonblocking

@@ -1,0 +1,14 @@
+# Stage 1: 构建阶段
+FROM python:3.11-slim AS builder
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt --target /build/packages
+
+# Stage 2: 运行阶段
+FROM python:3.11-slim
+WORKDIR /app
+COPY --from=builder /build/packages /app/packages
+COPY app.py .
+ENV PYTHONPATH=/app/packages
+EXPOSE 5000
+CMD ["python", "app.py"]

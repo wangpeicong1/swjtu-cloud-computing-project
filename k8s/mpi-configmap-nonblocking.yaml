@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mpi-scripts-nonblocking
+  namespace: default
+data:
+  integral_mpi_nonblocking.py: |
+    from mpi4py import MPI
+    import time
+    import math
+
+    def f(x):
+        return 4.0 / (1.0 + x * x)
+
+    def trapezoidal_serial(a, b, n):
+        h = (b - a) / n
+        integral = (f(a) + f(b)) / 2.0
+        for i in range(1, n):
+            integral += f(a + i * h)
+        return integral * h
+
+    def trapezoidal_parallel_nonblocking(a, b, n):
+        """
+        非阻塞通信版本的并行梯形法求积分
+        使用 Isend 和 Irecv 实现计算与通信重叠
+        """
+        comm = MPI.COMM_WORLD
+        rank = comm.Get_rank()
+        size = comm.Get_size()
+        
+        # 区间划分
+        local_n = n // size
+        local_a = a + rank * local_n * (b - a) / n
+        local_b = local_a + local_n * (b - a) / n
+        
+        # 局部积分计算
+        h = (b - a) / n
+        local_integral = (f(local_a) + f(local_b)) / 2.0
+        for i in range(1, local_n):
+            x = local_a + i * h
+            local_integral += f(x)
+        local_integral *= h
+        
+        # ========== 非阻塞通信 ==========
+        # rank 0: 接收所有其他进程的数据
+        if rank == 0:
+            total = local_integral
+            requests = []
+            
+            # 发起非阻塞接收
+            for i in range(1, size):
+                req = comm.irecv(source=i, tag=100)
+                requests.append(req)
+            
+            # 在等待期间执行额外计算（模拟计算与通信重叠）
+            dummy_sum = 0
+            for i in range(10000000):
+                dummy_sum += i
+            
+            # 等待所有接收完成
+            for req in requests:
+                val = req.wait()
+                total += val
+            return total
+        else:
+            # 其他进程：非阻塞发送数据到 rank 0
+            req = comm.isend(local_integral, dest=0, tag=100)
+            # 在等待期间执行计算
+            dummy_sum = 0
+            for i in range(10000000):
+                dummy_sum += i
+            req.wait()
+            return None
+
+    if __name__ == "__main__":
+        comm = MPI.COMM_WORLD
+        rank = comm.Get_rank()
+        size = comm.Get_size()
+        
+        a, b = 0.0, 1.0
+        n = 10000000
+        
+        # 串行执行（只在 rank 0 上运行）
+        if rank == 0:
+            start = time.time()
+            serial_result = trapezoidal_serial(a, b, n)
+            serial_time = time.time() - start
+            print("=" * 60)
+            print("B-3: 非阻塞通信优化 - 数值积分（梯形法）")
+            print("=" * 60)
+            print(f"串行结果: {serial_result:.12f}")
+            print(f"串行时间: {serial_time:.4f}s")
+            print(f"理论值 π: 3.141592653590")
+        
+        # 同步
+        comm.Barrier()
+        
+        # 并行执行（非阻塞版本）
+        start = time.time()
+        parallel_result = trapezoidal_parallel_nonblocking(a, b, n)
+        end = time.time()
+        parallel_time = end - start
+        
+        if rank == 0:
+            print(f"\n非阻塞并行结果: {parallel_result:.12f}")
+            print(f"非阻塞并行时间: {parallel_time:.4f}s")
+            print(f"加速比: {serial_time/parallel_time:.2f}x")
+            print("=" * 60)
+            print("✅ 使用 Isend/Irecv 实现非阻塞通信")
+            print("   - 通信原语: irecv (非阻塞接收), isend (非阻塞发送)")
+            print("   - 数据流向: 所有进程 → rank 0")
